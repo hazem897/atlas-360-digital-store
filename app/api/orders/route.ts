@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { registerOrderForAutoNotifications } from "@/lib/auto-notifier";
 
 type OrderItemInput = {
   id: string;
@@ -112,6 +113,15 @@ export async function POST(request: Request) {
 
     const orderId = `ATL-${Math.floor(100000 + Math.random() * 900000)}`;
     const createdAt = new Date().toISOString();
+
+    registerOrderForAutoNotifications({
+      id: orderId,
+      email: customerEmail,
+      name: customerName,
+      phone,
+      address: `${address}, ${postalCode}`,
+      city,
+    });
     const total = Number(body.total ?? 0);
     const paymentLabel = PAYMENT_LABELS[paymentMethod] ?? paymentMethod;
     const deliveryDelay = deliveryMethod === "express" ? "24h à 48h (max 72h)" : "48h à 72h maximum";
@@ -122,16 +132,26 @@ export async function POST(request: Request) {
 
     const itemsHtml = items
       .map(
-        (item) =>
-          `<tr><td style="padding:6px 0;border-bottom:1px solid #eee;">${item.quantity}× ${item.name}</td><td style="padding:6px 0;border-bottom:1px solid #eee;text-align:right;font-weight:bold;">${(item.price * item.quantity).toFixed(2)} €</td></tr>`,
+        (item) => `
+          <tr>
+            <td style="padding:12px 10px;border-bottom:1px solid #e7ece4;color:#142b1a;font-size:13px;font-weight:600;">${item.name}</td>
+            <td style="padding:12px 10px;border-bottom:1px solid #e7ece4;color:#526170;font-size:13px;text-align:center;">×${item.quantity}</td>
+            <td style="padding:12px 10px;border-bottom:1px solid #e7ece4;color:#142b1a;font-size:13px;font-weight:700;text-align:right;">${(item.price * item.quantity).toFixed(2)} €</td>
+          </tr>`,
       )
       .join("");
 
-    const emailSubject = `Confirmation de votre commande ${orderId} — ATLAS RETAIL 360`;
+    const orderDateFormatted = new Date(createdAt).toLocaleDateString("fr-FR", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
+
+    const emailSubject = `Confirmation de commande ${orderId} — ATLAS RETAIL 360`;
     const emailText = [
       `Bonjour ${customerName},`,
       "",
-      `Votre commande ${orderId} a été validée avec succès !`,
+      `Votre commande ${orderId} du ${orderDateFormatted} a été validée avec succès !`,
       "",
       "DÉTAILS DE LA COMMANDE :",
       itemsLines,
@@ -147,21 +167,93 @@ export async function POST(request: Request) {
     ].join("\n");
 
     const emailHtml = `
-      <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e5eae2;border-radius:10px;color:#142b1a;">
-        <p style="font-size:11px;letter-spacing:2px;color:#557549;font-weight:bold;margin:0;">ATLAS RETAIL 360</p>
-        <h2 style="margin:8px 0 12px;">Commande ${orderId} confirmée</h2>
-        <p>Bonjour <b>${customerName}</b>, merci pour votre achat !</p>
-        <table style="width:100%;border-collapse:collapse;margin:16px 0;">${itemsHtml}</table>
-        <p><b>Total payé :</b> ${total.toFixed(2)} €</p>
-        <p><b>Mode de paiement :</b> ${paymentLabel}</p>
-        <p><b>Livraison :</b> ${address}, ${postalCode} ${city} · Tél : ${phone}</p>
-        <p style="padding:10px 12px;background:#eef6ef;border-radius:6px;color:#1f5c35;"><b>Délai de livraison maximum :</b> 72 heures (${deliveryDelay})</p>
-      </div>
+      <!DOCTYPE html>
+      <html lang="fr">
+      <body style="margin:0;padding:24px 12px;background-color:#f3f5f0;font-family:'Segoe UI',Arial,sans-serif;color:#142b1a;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #dce3d8;">
+          <tr>
+            <td style="background:#142b1a;padding:28px 32px;border-bottom:4px solid #ebb341;">
+              <table width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td>
+                    <p style="margin:0;font-size:18px;font-weight:800;letter-spacing:1px;color:#ffffff;">ATLAS RETAIL <span style="color:#ebb341;">360</span></p>
+                    <p style="margin:4px 0 0;font-size:10px;letter-spacing:2px;color:rgba(255,255,255,0.72);">SPORT. PLUS LOIN ENSEMBLE.</p>
+                  </td>
+                  <td align="right" style="vertical-align:middle;">
+                    <span style="display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(235,179,65,0.18);border:1px solid #ebb341;color:#ffd37a;font-size:10px;font-weight:700;letter-spacing:1px;">COMMANDE CONFIRMÉE</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px;">
+              <h1 style="margin:0 0 8px;font-size:22px;font-weight:800;color:#142b1a;">Merci pour votre commande, ${customerName} !</h1>
+              <p style="margin:0 0 20px;font-size:13px;line-height:1.6;color:#526170;">Votre paiement a bien été validé. Notre équipe prépare votre colis pour une expédition rapide.</p>
+
+              <table width="100%" cellspacing="0" cellpadding="0" style="background:#f7f9f5;border:1px solid #e2e8de;border-radius:8px;margin-bottom:22px;">
+                <tr>
+                  <td style="padding:14px 16px;">
+                    <span style="display:block;font-size:10px;font-weight:700;letter-spacing:1.2px;color:#557549;text-transform:uppercase;">Référence commande</span>
+                    <b style="font-size:16px;color:#142b1a;">${orderId}</b>
+                  </td>
+                  <td align="right" style="padding:14px 16px;">
+                    <span style="display:block;font-size:10px;font-weight:700;letter-spacing:1.2px;color:#557549;text-transform:uppercase;">Date</span>
+                    <b style="font-size:13px;color:#142b1a;">${orderDateFormatted}</b>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:1.2px;color:#557549;text-transform:uppercase;">Détail de vos articles</p>
+              <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:18px;">
+                <thead>
+                  <tr style="background:#f2f5ef;">
+                    <th align="left" style="padding:9px 10px;font-size:11px;color:#526170;text-transform:uppercase;">Article</th>
+                    <th align="center" style="padding:9px 10px;font-size:11px;color:#526170;text-transform:uppercase;">Qté</th>
+                    <th align="right" style="padding:9px 10px;font-size:11px;color:#526170;text-transform:uppercase;">Sous-total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${itemsHtml}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="2" style="padding:14px 10px 4px;font-size:14px;font-weight:700;color:#142b1a;">Total payé</td>
+                    <td align="right" style="padding:14px 10px 4px;font-size:18px;font-weight:800;color:#142b1a;">${total.toFixed(2)} €</td>
+                  </tr>
+                </tfoot>
+              </table>
+
+              <table width="100%" cellspacing="0" cellpadding="0" style="background:#fafbf9;border:1px solid #e4eae0;border-radius:8px;margin-bottom:18px;">
+                <tr>
+                  <td style="padding:14px 16px;font-size:12px;line-height:1.7;color:#142b1a;">
+                    <p style="margin:0 0 4px;"><b style="color:#557549;">Mode de paiement :</b> ${paymentLabel}${body.paymentDetails?.cardLast4 ? ` (•••• ${body.paymentDetails.cardLast4})` : ""}</p>
+                    <p style="margin:0 0 4px;"><b style="color:#557549;">Adresse de livraison :</b> ${address}, ${postalCode} ${city}</p>
+                    <p style="margin:0;"><b style="color:#557549;">Téléphone :</b> ${phone}</p>
+                  </td>
+                </tr>
+              </table>
+
+              <div style="padding:14px 16px;border-radius:8px;background:#eef6ef;border-left:4px solid #557549;color:#142b1a;font-size:13px;">
+                <b style="color:#1f5c35;">Délai de livraison maximum : 72 heures</b>
+                <span style="display:block;margin-top:3px;font-size:12px;color:#3b5241;">Votre commande sera livrée sous ${deliveryDelay}.</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#142b1a;padding:18px 32px;text-align:center;color:rgba(255,255,255,0.7);font-size:11px;">
+              © ${new Date().getFullYear()} ATLAS RETAIL 360 · Tous droits réservés · <a href="mailto:support@atlasretail360.com" style="color:#ebb341;text-decoration:none;">support@atlasretail360.com</a>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
     `;
 
     let emailDispatched = false;
-    let emailMode: "smtp" | "resend" | "not_configured" | "error" = "not_configured";
+    let emailMode: "smtp" | "resend" | "ethereal" | "not_configured" | "error" = "not_configured";
     let emailError = "";
+    let emailPreviewUrl = "";
 
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASS;
@@ -218,6 +310,30 @@ export async function POST(request: Request) {
         emailMode = "error";
         emailError = "Erreur réseau lors de l’envoi via Resend.";
       }
+    } else {
+      try {
+        const testAccount = await nodemailer.createTestAccount();
+        const testTransporter = nodemailer.createTransport({
+          host: testAccount.smtp.host,
+          port: testAccount.smtp.port,
+          secure: testAccount.smtp.secure,
+          auth: {
+            user: testAccount.user,
+            pass: testAccount.pass,
+          },
+        });
+        const info = await testTransporter.sendMail({
+          from: "ATLAS RETAIL 360 <no-reply@atlasretail360.com>",
+          to: customerEmail,
+          subject: emailSubject,
+          text: emailText,
+          html: emailHtml,
+        });
+        emailPreviewUrl = nodemailer.getTestMessageUrl(info) || "";
+        emailMode = "ethereal";
+      } catch {
+        emailMode = "not_configured";
+      }
     }
 
     return NextResponse.json({
@@ -240,6 +356,7 @@ export async function POST(request: Request) {
         emailConfirmation: {
           sent: emailDispatched,
           mode: emailMode,
+          previewUrl: emailPreviewUrl || undefined,
           error: emailError || undefined,
           to: customerEmail,
           subject: emailSubject,

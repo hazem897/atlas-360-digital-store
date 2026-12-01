@@ -171,7 +171,7 @@ export const outdoorAdventureSlides: BannerSlide[] = [
     alt: "Sentier de randonnée serpentant sur la crête",
   },
   {
-    src: "https://images.unsplash.com/photo-1533240332313-0db49b45aadb?auto=format&fit=crop&w=2200&q=90",
+    src: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=2200&q=90",
     alt: "Randonneurs observant l’horizon en altitude",
   },
   {

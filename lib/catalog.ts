@@ -6,6 +6,12 @@ export type SportFamily = {
   image: string;
 };
 
+export type ProductColorOption = {
+  name: string;
+  hex: string;
+  image?: string;
+};
+
 export type Product = {
   id: string;
   name: string;
@@ -22,6 +28,7 @@ export type Product = {
   features: string[];
   badge?: string;
   color: string;
+  colors?: ProductColorOption[];
   image: string;
 };
 
@@ -95,7 +102,24 @@ export const products: Product[] = [
     description: "Amorti dynamique en mousse azotée et empeigne mesh respirante pour battre vos records sur route.",
     features: ["Amorti haute réactivité", "Semelle carbone multi-surface", "Tige mesh respirante"],
     badge: "BEST-SELLER",
-    color: "Motif Carbone & Rouge",
+    color: "Rouge Carbone",
+    colors: [
+      {
+        name: "Rouge Carbone",
+        hex: "#c93b2b",
+        image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Vert Néon",
+        hex: "#3b9c5c",
+        image: "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Blanc & Bleu",
+        hex: "#e8ece7",
+        image: "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1200&q=90",
   },
   {
@@ -113,7 +137,24 @@ export const products: Product[] = [
     description: "Foulée fluide et légèreté extrême adaptées à la morphologie féminine sur 10 km et semi-marathon.",
     features: ["Poids plume 215g", "Soutien médio-pied", "Motif géométrique réfléchissant"],
     badge: "NOUVEAU",
-    color: "Motif Corail & Blanc",
+    color: "Pastel & Corail",
+    colors: [
+      {
+        name: "Pastel & Corail",
+        hex: "#e07a6b",
+        image: "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Blanc Pur",
+        hex: "#eef1ed",
+        image: "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Vert Émeraude",
+        hex: "#2d6a4f",
+        image: "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=1200&q=90",
   },
   {
@@ -165,7 +206,24 @@ export const products: Product[] = [
     description: "Suivi GPS double fréquence, cardio optique 24/7 et autonomie de 14 jours pour optimiser chaque séance.",
     features: ["GPS multi-bandes", "Autonomie 14 jours", "Étanche 5 ATM"],
     badge: "BEST-SELLER",
-    color: "Motif Titane Mat",
+    color: "Blanc Titane",
+    colors: [
+      {
+        name: "Blanc Titane",
+        hex: "#ecefec",
+        image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Noir Carbone",
+        hex: "#1c2420",
+        image: "https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Gris Graphite",
+        hex: "#58636d",
+        image: "https://images.unsplash.com/photo-1579586337278-3befd40fd17a?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1200&q=90",
   },
   {
@@ -181,7 +239,24 @@ export const products: Product[] = [
     stock: 115,
     description: "Gilet-sac ergonomique sans rebond livré avec deux flasques souples de 500 ml.",
     features: ["2 flasques 500 ml incluses", "Mesh 3D respirant", "8 poches d'accès rapide"],
-    color: "Motif Camo Alpin",
+    color: "Noir Alpin",
+    colors: [
+      {
+        name: "Noir Alpin",
+        hex: "#1c2420",
+        image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Gris Urbain",
+        hex: "#6e7780",
+        image: "https://images.unsplash.com/photo-1581605405669-fcdf81165afa?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Kaki Outdoor",
+        hex: "#4b5d47",
+        image: "https://images.unsplash.com/photo-1622560480605-d83c853bc5c3?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=90",
   },
   {
@@ -214,7 +289,19 @@ export const products: Product[] = [
     stock: 130,
     description: "Visière souple anti-éblouissement et empiècements micro-perforés pour évacuer la chaleur.",
     features: ["Séchage express", "Bandeau anti-transpiration", "Logo réfléchissant"],
-    color: "Motif Rayures Nocturnes",
+    color: "Noir Nocturne",
+    colors: [
+      {
+        name: "Noir Nocturne",
+        hex: "#1c2420",
+        image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Bleu & Gris",
+        hex: "#32527b",
+        image: "https://images.unsplash.com/photo-1521369909029-2afed882baee?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=1200&q=90",
   },
   {
@@ -232,7 +319,24 @@ export const products: Product[] = [
     description: "Verres polarisés UV400 haute définition avec monture ultralégère anti-glisse.",
     features: ["Protection UV400", "Plaquettes nasales grip", "Étui rigide fourni"],
     badge: "NOUVEAU",
-    color: "Motif Prisme Bleu",
+    color: "Écaille & Ambre",
+    colors: [
+      {
+        name: "Écaille & Ambre",
+        hex: "#9b6b3b",
+        image: "https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Noir Mat",
+        hex: "#1c2420",
+        image: "https://images.unsplash.com/photo-1572635196237-14b3f281503f?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Bleu Glacier",
+        hex: "#2d5d8a",
+        image: "https://images.unsplash.com/photo-1577803645773-f96470509666?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1200&q=90",
   },
   {
@@ -339,7 +443,24 @@ export const products: Product[] = [
     stock: 105,
     description: "Talon plat ultra-stable pour le soulevé de terre et avant-pied flexible pour les sauts.",
     features: ["Stabilité talon TPU", "Renfort latéral corde", "Semelle grip multidirectionnelle"],
-    color: "Motif Basalte & Or",
+    color: "Blanc & Noir",
+    colors: [
+      {
+        name: "Blanc & Noir",
+        hex: "#ecefec",
+        image: "https://images.unsplash.com/photo-1539185441755-769473a23570?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Vert Néon",
+        hex: "#3b9c5c",
+        image: "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Rouge Performance",
+        hex: "#c93b2b",
+        image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1539185441755-769473a23570?auto=format&fit=crop&w=1200&q=90",
   },
   {
@@ -406,7 +527,24 @@ export const products: Product[] = [
     stock: 115,
     description: "Compartiment ventilé dédié aux chaussures et poche imperméable pour affaires humides.",
     features: ["Compartiment chaussures séparé", "Bandoulière rembourrée", "Fond renforcé étanche"],
-    color: "Motif Olive Militaire",
+    color: "Noir Studio",
+    colors: [
+      {
+        name: "Noir Studio",
+        hex: "#1c2420",
+        image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Olive Militaire",
+        hex: "#4b5d47",
+        image: "https://images.unsplash.com/photo-1622560480605-d83c853bc5c3?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Gris Graphite",
+        hex: "#6b737c",
+        image: "https://images.unsplash.com/photo-1581605405669-fcdf81165afa?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=90",
   },
   {
@@ -564,7 +702,12 @@ export const products: Product[] = [
     description: "Coque composite légère absorbant les chocs, fournie avec une paire de manchons compressifs.",
     features: ["Coque anatomique légère", "Mousse EVA amortissante", "Manchons respirants inclus"],
     color: "Motif Carbone Hexagonal",
-    image: "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=90",
+    colors: [
+      { name: "Motif Carbone Hexagonal", hex: "#1c2420" },
+      { name: "Noir & Or Élite", hex: "#c79227" },
+      { name: "Blanc Glacier", hex: "#e5e9e4" },
+    ],
+    image: "https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?auto=format&fit=crop&w=1200&q=90",
   },
   {
     id: "ko-009",
@@ -581,7 +724,12 @@ export const products: Product[] = [
     features: ["Zones grip silicone", "Renfort talon & orteils", "Compression voûte plantaire"],
     badge: "BEST-SELLER",
     color: "Motif Damier Blanc",
-    image: "https://images.unsplash.com/photo-1519861531473-9200262188bf?auto=format&fit=crop&w=1200&q=90",
+    colors: [
+      { name: "Motif Damier Blanc", hex: "#f1f3ef" },
+      { name: "Noir Carbone", hex: "#1b201d" },
+      { name: "Vert Émeraude", hex: "#2d6a4f" },
+    ],
+    image: "https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?auto=format&fit=crop&w=1200&q=90",
   },
   {
     id: "ko-010",
@@ -597,7 +745,7 @@ export const products: Product[] = [
     description: "Filet frontal escamotable pour ballon et compartiment principal spacieux pour crampons et tenue.",
     features: ["Porte-ballon intégré", "Fond imperméable", "Bretelles ergonomiques"],
     color: "Motif Stade Noir",
-    image: "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=1200&q=90",
+    image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=90",
   },
 
   // ========================
@@ -655,7 +803,7 @@ export const products: Product[] = [
     features: ["Ventilation 24 canaux", "Poids 245g seulement", "LED arrière amovible"],
     badge: "BEST-SELLER",
     color: "Motif Matte Carbone",
-    image: "https://images.unsplash.com/photo-1557803175-2f8c4f415596?auto=format&fit=crop&w=1200&q=90",
+    image: "https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=1200&q=90",
   },
   {
     id: "st-004",
@@ -791,7 +939,24 @@ export const products: Product[] = [
     description: "Armature dorsale ventilée, ceinture lombaire rembourrée et housse anti-pluie intégrée.",
     features: ["Dos réglable ventilé", "Housse pluie incluse", "Accès frontal & porte-bâtons"],
     badge: "BEST-SELLER",
-    color: "Motif Forêt Nordique",
+    color: "Noir Sommet",
+    colors: [
+      {
+        name: "Noir Sommet",
+        hex: "#1c2420",
+        image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Gris Roche",
+        hex: "#6b737c",
+        image: "https://images.unsplash.com/photo-1581605405669-fcdf81165afa?auto=format&fit=crop&w=1200&q=90",
+      },
+      {
+        name: "Vert Forêt",
+        hex: "#3d5541",
+        image: "https://images.unsplash.com/photo-1622560480605-d83c853bc5c3?auto=format&fit=crop&w=1200&q=90",
+      },
+    ],
     image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=90",
   },
   {

@@ -9,13 +9,16 @@ import {
   ArrowUpRight,
   Award,
   Banknote,
+  Bell,
+  Camera,
   Check,
-  ChevronLeft,
+  CheckCheck,
   ChevronDown,
-  ChevronRight,
+  Clock,
   CreditCard,
   Eye,
   EyeOff,
+  Gift,
   Heart,
   History,
   Instagram,
@@ -25,9 +28,8 @@ import {
   Menu,
   Minus,
   PackageCheck,
-  Pause,
+  Pencil,
   Plus,
-  Play,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -40,6 +42,7 @@ import {
   User,
   Wallet,
   X,
+  XCircle,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -60,6 +63,11 @@ type CatalogResponse = {
 type UserAccount = {
   name: string;
   email: string;
+  avatar?: string;
+  phone?: string;
+  address?: string;
+  postalCode?: string;
+  city?: string;
 };
 
 type PaymentMethodId = "paypal" | "card" | "apple_pay" | "google_pay" | "cash_on_delivery";
@@ -85,13 +93,16 @@ type ConfirmedOrder = {
   deliveryMethod?: "standard" | "express";
   maxDeliveryHours?: number;
   paymentMethod: PaymentMethodId;
+  deliveryStatus?: "in_transit" | "delivered" | "not_delivered" | "cancelled";
+  status?: string;
   total: number;
   itemsCount: number;
   items?: OrderItemSummary[];
   createdAt: string;
   emailConfirmation?: {
     sent: boolean;
-    mode?: "smtp" | "resend" | "not_configured" | "error";
+    mode?: "smtp" | "resend" | "ethereal" | "not_configured" | "error";
+    previewUrl?: string;
     error?: string;
     to: string;
     subject: string;
@@ -103,6 +114,27 @@ type StoredAccount = {
   name: string;
   email: string;
   password: string;
+  avatar?: string;
+  phone?: string;
+  address?: string;
+  postalCode?: string;
+  city?: string;
+};
+
+type ReminderStage = "72h" | "48h" | "24h" | "delivered" | "not_delivered";
+
+type UserNotification = {
+  id: string;
+  userEmail: string;
+  orderId?: string;
+  stage: ReminderStage | "loyalty";
+  title: string;
+  message: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  createdAt: string;
+  read: boolean;
 };
 
 const PAYMENT_METHODS: {
@@ -157,8 +189,13 @@ function getLoyaltyCardNumber(email: string) {
 }
 
 function getLoyaltyInfo(email: string, orders: ConfirmedOrder[]) {
-  const spent = orders.reduce((sum, order) => sum + order.total, 0);
+  const validOrders = orders.filter((order) => order.deliveryStatus !== "cancelled");
+  const spent = validOrders.reduce((sum, order) => sum + order.total, 0);
   const points = 100 + Math.round(spent * 10);
+  const chequesUnlocked = Math.floor(points / 10000);
+  const pointsToCheque = Math.max(0, 10000 - points);
+  const chequeProgress = Math.min(100, Math.round((points / 10000) * 100));
+
   if (points >= 2500) {
     return {
       cardNumber: getLoyaltyCardNumber(email),
@@ -168,6 +205,9 @@ function getLoyaltyInfo(email: string, orders: ConfirmedOrder[]) {
       nextTier: null,
       pointsToNext: 0,
       progress: 100,
+      chequesUnlocked,
+      pointsToCheque,
+      chequeProgress,
       benefit: "-10% sur chaque commande + Livraison Express offerte",
     };
   }
@@ -180,6 +220,9 @@ function getLoyaltyInfo(email: string, orders: ConfirmedOrder[]) {
       nextTier: "Or" as const,
       pointsToNext: 2500 - points,
       progress: Math.min(100, Math.round(((points - 1000) / 1500) * 100)),
+      chequesUnlocked,
+      pointsToCheque,
+      chequeProgress,
       benefit: "-5% de remise fidélité immédiate sur votre panier",
     };
   }
@@ -191,7 +234,10 @@ function getLoyaltyInfo(email: string, orders: ConfirmedOrder[]) {
     nextTier: "Argent" as const,
     pointsToNext: 1000 - points,
     progress: Math.min(100, Math.round((points / 1000) * 100)),
-    benefit: "1 € dépensé = 10 pts · -5% dès 1 000 pts",
+    chequesUnlocked,
+    pointsToCheque,
+    chequeProgress,
+    benefit: "1 € dépensé = 10 pts · Chèque 100 € à 10 000 pts",
   };
 }
 
@@ -227,6 +273,7 @@ export default function Home() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [favorites, setFavorites] = useState<string[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const sentAutoStagesRef = useRef<Set<string>>(new Set());
   const [storageReady, setStorageReady] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -234,6 +281,26 @@ export default function Home() {
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [profilePhone, setProfilePhone] = useState("");
+  const [profileAddress, setProfileAddress] = useState("");
+  const [profilePostalCode, setProfilePostalCode] = useState("");
+  const [profileCity, setProfileCity] = useState("");
+  const [profileAvatar, setProfileAvatar] = useState("");
+  const [profileSaveMessage, setProfileSaveMessage] = useState("");
+  const [chequeRecipientEmail, setChequeRecipientEmail] = useState("");
+  const [chequeSending, setChequeSending] = useState(false);
+  const [chequeFeedback, setChequeFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [notificationSending, setNotificationSending] = useState(false);
+  const [notificationFeedback, setNotificationFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+    smsText?: string;
+  } | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
@@ -263,9 +330,9 @@ export default function Home() {
   const [newsletterStatus, setNewsletterStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
+  const [heroPaused] = useState(false);
   const [activeOutdoorIndex, setActiveOutdoorIndex] = useState(0);
-  const [outdoorPaused, setOutdoorPaused] = useState(false);
+  const [outdoorPaused] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -289,9 +356,15 @@ export default function Home() {
       const savedFavorites = localStorage.getItem("atlas-favorites");
       const savedUser = localStorage.getItem("atlas-user");
       const savedOrders = localStorage.getItem("atlas-orders");
+      const savedNotifications = localStorage.getItem("atlas-notifications");
+      const savedAutoStages = localStorage.getItem("atlas-auto-sent-stages");
       if (savedCart) setCart(JSON.parse(savedCart) as Record<string, number>);
       if (savedFavorites) setFavorites(JSON.parse(savedFavorites) as string[]);
       if (savedOrders) setOrderHistory(JSON.parse(savedOrders) as ConfirmedOrder[]);
+      if (savedNotifications) setNotifications(JSON.parse(savedNotifications) as UserNotification[]);
+      if (savedAutoStages) {
+        sentAutoStagesRef.current = new Set(JSON.parse(savedAutoStages) as string[]);
+      }
       if (savedUser) {
         const parsedUser = JSON.parse(savedUser) as UserAccount;
         if (parsedUser?.email) {
@@ -455,6 +528,69 @@ export default function Home() {
     return getLoyaltyInfo(currentUser.email, userOrders);
   }, [currentUser, userOrders]);
 
+  const userNotifications = useMemo(() => {
+    if (!currentUser) return [];
+    const email = currentUser.email.toLowerCase();
+    const stored = notifications.filter((item) => item.userEmail.toLowerCase() === email);
+    const existingKeys = new Set(stored.map((item) => `${item.orderId ?? ""}-${item.stage}`));
+    const derived: UserNotification[] = [];
+
+    userOrders.forEach((order) => {
+      const elapsedHours = (Date.now() - new Date(order.createdAt).getTime()) / (1000 * 60 * 60);
+      if (!existingKeys.has(`${order.id}-72h`)) {
+        derived.push({
+          id: `auto-${order.id}-72h`,
+          userEmail: email,
+          orderId: order.id,
+          stage: "72h",
+          title: `Commande ${order.id} confirmée (délai max 72h)`,
+          message: `Livraison prévue sous 72h maximum à ${order.address}, ${order.city}.`,
+          phone: order.phone,
+          address: order.address,
+          city: order.city,
+          createdAt: order.createdAt,
+          read: false,
+        });
+      }
+      if (elapsedHours >= 24 && !existingKeys.has(`${order.id}-48h`)) {
+        derived.push({
+          id: `auto-${order.id}-48h`,
+          userEmail: email,
+          orderId: order.id,
+          stage: "48h",
+          title: `Il reste seulement 48h — ${order.id}`,
+          message: `Votre colis est en route ! Il reste 48h avant la livraison à ${order.city}.`,
+          phone: order.phone,
+          address: order.address,
+          city: order.city,
+          createdAt: order.createdAt,
+          read: false,
+        });
+      }
+      if (elapsedHours >= 48 && !existingKeys.has(`${order.id}-24h`)) {
+        derived.push({
+          id: `auto-${order.id}-24h`,
+          userEmail: email,
+          orderId: order.id,
+          stage: "24h",
+          title: `Urgent : il reste seulement 24h — ${order.id}`,
+          message: `Livraison imminente dans moins de 24h. Gardez votre téléphone (${order.phone ?? "—"}) à portée.`,
+          phone: order.phone,
+          address: order.address,
+          city: order.city,
+          createdAt: order.createdAt,
+          read: false,
+        });
+      }
+    });
+
+    return [...stored, ...derived].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [currentUser, notifications, userOrders]);
+
+  const unreadNotificationsCount = userNotifications.filter((item) => !item.read).length;
+
   const cartEntries = products.filter((product) => cart[product.id]);
   const cartCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
   const cartTotal = cartEntries.reduce((total, product) => total + product.price * (cart[product.id] ?? 0), 0);
@@ -580,18 +716,6 @@ export default function Home() {
     document.getElementById("catalogue")?.scrollIntoView({ behavior: "smooth" });
   }
 
-  function changeHeroSlide(direction: number) {
-    setActiveHeroIndex(
-      (index) => (index + direction + heroSlides.length) % heroSlides.length,
-    );
-  }
-
-  function changeOutdoorSlide(direction: number) {
-    setActiveOutdoorIndex(
-      (index) => (index + direction + outdoorSlides.length) % outdoorSlides.length,
-    );
-  }
-
   function handleAuthSubmit(event: FormEvent<HTMLFormElement>, advanceToCheckout = false) {
     event.preventDefault();
     setAuthError("");
@@ -654,6 +778,175 @@ export default function Home() {
     } else if (!advanceToCheckout) {
       // Keep modal open so user sees their profile & purchase history, or close on login if desired
       setAuthName("");
+    }
+  }
+
+  function openEditProfile() {
+    if (!currentUser) return;
+    setProfileName(currentUser.name);
+    setProfileEmail(currentUser.email);
+    setProfilePhone(currentUser.phone ?? shippingPhone);
+    setProfileAddress(currentUser.address ?? shippingAddress);
+    setProfilePostalCode(currentUser.postalCode ?? shippingPostalCode);
+    setProfileCity(currentUser.city ?? shippingCity);
+    setProfileAvatar(currentUser.avatar ?? "");
+    setProfileSaveMessage("");
+    setEditingProfile(true);
+  }
+
+  function handleProfileAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setProfileAvatar(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleProfileSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!currentUser) return;
+    const nextName = profileName.trim();
+    const nextEmail = profileEmail.trim().toLowerCase();
+    if (!nextName) {
+      setProfileSaveMessage("Veuillez saisir votre nom complet.");
+      return;
+    }
+    if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(nextEmail)) {
+      setProfileSaveMessage("Veuillez saisir une adresse e-mail valide.");
+      return;
+    }
+
+    const oldEmail = currentUser.email.toLowerCase();
+    const updatedUser: UserAccount = {
+      name: nextName,
+      email: nextEmail,
+      avatar: profileAvatar || undefined,
+      phone: profilePhone.trim() || undefined,
+      address: profileAddress.trim() || undefined,
+      postalCode: profilePostalCode.trim() || undefined,
+      city: profileCity.trim() || undefined,
+    };
+
+    setCurrentUser(updatedUser);
+    setPaypalEmail(nextEmail);
+    if (updatedUser.phone) setShippingPhone(updatedUser.phone);
+    if (updatedUser.address) setShippingAddress(updatedUser.address);
+    if (updatedUser.postalCode) setShippingPostalCode(updatedUser.postalCode);
+    if (updatedUser.city) setShippingCity(updatedUser.city);
+
+    try {
+      localStorage.setItem("atlas-user", JSON.stringify(updatedUser));
+      const accounts = JSON.parse(localStorage.getItem("atlas-accounts") ?? "{}") as Record<string, StoredAccount>;
+      const existingAcc = accounts[oldEmail];
+      if (existingAcc) {
+        delete accounts[oldEmail];
+        accounts[nextEmail] = {
+          ...existingAcc,
+          ...updatedUser,
+        };
+        localStorage.setItem("atlas-accounts", JSON.stringify(accounts));
+      }
+      if (oldEmail !== nextEmail) {
+        setOrderHistory((prev) => {
+          const migrated = prev.map((order) =>
+            order.customerEmail.toLowerCase() === oldEmail
+              ? { ...order, customerEmail: nextEmail, customerName: nextName }
+              : order,
+          );
+          localStorage.setItem("atlas-orders", JSON.stringify(migrated));
+          return migrated;
+        });
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    setEditingProfile(false);
+    setProfileSaveMessage("Profil mis à jour avec succès !");
+  }
+
+  async function sendLoyaltyCheque(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!currentUser || !loyaltyInfo) return;
+    const recipient = (chequeRecipientEmail.trim() || currentUser.email).toLowerCase();
+    setChequeSending(true);
+    setChequeFeedback(null);
+    try {
+      const response = await fetch("/api/loyalty/cheque", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientEmail: recipient,
+          senderName: currentUser.name,
+          senderEmail: currentUser.email,
+          points: loyaltyInfo.points,
+        }),
+      });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.ok) {
+        setChequeFeedback({
+          type: "error",
+          text: data.error ?? "Impossible d’envoyer le chèque cadeau.",
+        });
+        return;
+      }
+      setChequeFeedback({
+        type: "success",
+        text: data.message ?? `Chèque cadeau 100 € envoyé à ${recipient} !`,
+      });
+    } catch {
+      setChequeFeedback({
+        type: "error",
+        text: "Erreur réseau lors de l’envoi du chèque cadeau.",
+      });
+    } finally {
+      setChequeSending(false);
+    }
+  }
+
+  function cancelOrderFromHistory(order: ConfirmedOrder) {
+    setOrderHistory((previous) => {
+      const updated = previous.map((entry) =>
+        entry.id === order.id
+          ? { ...entry, deliveryStatus: "cancelled" as const, status: "Annulée" }
+          : entry,
+      );
+      try {
+        localStorage.setItem("atlas-orders", JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+
+    if (currentUser) {
+      const cancelNotif: UserNotification = {
+        id: `cancel-${order.id}-${Date.now()}`,
+        userEmail: currentUser.email,
+        orderId: order.id,
+        stage: "not_delivered",
+        title: `Commande annulée — ${order.id}`,
+        message: `Votre commande ${order.id} (${formatPrice(order.total)}) a été annulée à votre demande.`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      };
+      setNotifications((previous) => {
+        const updated = [cancelNotif, ...previous].slice(0, 60);
+        try {
+          localStorage.setItem("atlas-notifications", JSON.stringify(updated));
+        } catch {
+          // Ignore storage errors
+        }
+        return updated;
+      });
     }
   }
 
@@ -854,12 +1147,219 @@ export default function Home() {
         }
         return updated;
       });
+
+      const newNotif: UserNotification = {
+        id: `notif-${savedOrder.id}-${Date.now()}`,
+        userEmail: currentUser.email,
+        orderId: savedOrder.id,
+        stage: "72h",
+        title: `Commande ${savedOrder.id} confirmée · Délai 72h`,
+        message: `Votre commande de ${formatPrice(savedOrder.total)} est en préparation. Livraison max 72h à ${savedOrder.city}.`,
+        phone: savedOrder.phone,
+        address: savedOrder.address,
+        city: savedOrder.city,
+        createdAt: savedOrder.createdAt,
+        read: false,
+      };
+      setNotifications((previous) => {
+        const updated = [newNotif, ...previous].slice(0, 60);
+        try {
+          localStorage.setItem("atlas-notifications", JSON.stringify(updated));
+        } catch {
+          // Ignore storage errors
+        }
+        return updated;
+      });
     } catch {
       setCheckoutError("Erreur réseau lors de la validation de la commande.");
     } finally {
       setCheckoutSubmitting(false);
     }
   }
+
+  function markNotificationRead(notif: UserNotification) {
+    setNotifications((previous) => {
+      const exists = previous.some((item) => item.id === notif.id);
+      const updated = exists
+        ? previous.map((item) => (item.id === notif.id ? { ...item, read: true } : item))
+        : [{ ...notif, read: true }, ...previous];
+      try {
+        localStorage.setItem("atlas-notifications", JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+  }
+
+  function markAllNotificationsRead() {
+    if (!currentUser) return;
+    setNotifications((previous) => {
+      const existingIds = new Set(previous.map((item) => item.id));
+      const merged = [
+        ...previous.map((item) =>
+          item.userEmail.toLowerCase() === currentUser.email.toLowerCase()
+            ? { ...item, read: true }
+            : item,
+        ),
+        ...userNotifications
+          .filter((item) => !existingIds.has(item.id))
+          .map((item) => ({ ...item, read: true })),
+      ];
+      try {
+        localStorage.setItem("atlas-notifications", JSON.stringify(merged));
+      } catch {
+        // Ignore storage errors
+      }
+      return merged;
+    });
+  }
+
+  async function triggerAutoDeliveryNotification(
+    targetStage: ReminderStage,
+    chosenOrder: ConfirmedOrder,
+  ) {
+    if (!currentUser) return;
+    const phoneToUse = chosenOrder.phone || shippingPhone.trim() || "";
+    try {
+      const response = await fetch("/api/notifications/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: currentUser.email,
+          name: currentUser.name,
+          phone: phoneToUse,
+          orderId: chosenOrder.id,
+          address: chosenOrder.address,
+          city: chosenOrder.city,
+          stage: targetStage,
+        }),
+      });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        message?: string;
+        smsText?: string;
+      };
+      if (!response.ok || !data.ok) return;
+
+      const stageTitles: Record<ReminderStage, string> = {
+        "72h": `Suivi automatique 72h — ${chosenOrder.id}`,
+        "48h": `Rappel automatique 48h restantes — ${chosenOrder.id}`,
+        "24h": `Alerte automatique 24h restantes — ${chosenOrder.id}`,
+        delivered: `Commande bien livrée — ${chosenOrder.id}`,
+        not_delivered: `Commande non livrée — ${chosenOrder.id}`,
+      };
+      const stageMessages: Record<ReminderStage, string> = {
+        "72h": `Notification de suivi (délai max 72h) envoyée automatiquement à ${currentUser.email}.`,
+        "48h": `Rappel automatique (24h écoulées) : il reste 48h avant la livraison. Envoyé à ${currentUser.email}.`,
+        "24h": `Alerte automatique (48h écoulées) : il reste seulement 24h avant la livraison ! Envoyé à ${currentUser.email}.`,
+        delivered: `Votre commande ${chosenOrder.id} a bien été livrée à ${chosenOrder.city}. E-mail de confirmation envoyé.`,
+        not_delivered: `Votre commande ${chosenOrder.id} n'a pas encore été livrée. Alerte envoyée à ${currentUser.email} et au support.`,
+      };
+
+      const logNotif: UserNotification = {
+        id: `auto-sent-${chosenOrder.id}-${targetStage}`,
+        userEmail: currentUser.email,
+        orderId: chosenOrder.id,
+        stage: targetStage,
+        title: stageTitles[targetStage],
+        message: stageMessages[targetStage],
+        phone: phoneToUse || undefined,
+        address: chosenOrder.address,
+        city: chosenOrder.city,
+        createdAt: new Date().toISOString(),
+        read: false,
+      };
+      setNotifications((previous) => {
+        if (previous.some((item) => item.id === logNotif.id)) return previous;
+        const updated = [logNotif, ...previous].slice(0, 60);
+        try {
+          localStorage.setItem("atlas-notifications", JSON.stringify(updated));
+        } catch {
+          // Ignore storage errors
+        }
+        return updated;
+      });
+    } catch {
+      // Ignore transient background errors
+    }
+  }
+
+  async function updateOrderDeliveryStatus(
+    order: ConfirmedOrder,
+    status: "delivered" | "not_delivered",
+  ) {
+    if (!currentUser) return;
+    setNotificationSending(true);
+    setNotificationFeedback(null);
+
+    setOrderHistory((previous) => {
+      const updated = previous.map((entry) =>
+        entry.id === order.id ? { ...entry, deliveryStatus: status } : entry,
+      );
+      try {
+        localStorage.setItem("atlas-orders", JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+
+    await triggerAutoDeliveryNotification(status, { ...order, deliveryStatus: status });
+    setNotificationFeedback({
+      type: "success",
+      text:
+        status === "delivered"
+          ? `Statut "Bien livrée" confirmé pour ${order.id} — e-mail automatique envoyé à ${currentUser.email}.`
+          : `Statut "Non livrée" signalé pour ${order.id} — alerte automatique envoyée à ${currentUser.email}.`,
+    });
+    setNotificationSending(false);
+  }
+
+  useEffect(() => {
+    if (!currentUser || userOrders.length === 0) return;
+
+    function markStageSent(stageKey: string) {
+      sentAutoStagesRef.current.add(stageKey);
+      try {
+        localStorage.setItem("atlas-auto-sent-stages", JSON.stringify([...sentAutoStagesRef.current]));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    function runAutoCycle() {
+      const now = Date.now();
+      userOrders.forEach((order) => {
+        const elapsedHours = (now - new Date(order.createdAt).getTime()) / (1000 * 60 * 60);
+        const status = order.deliveryStatus ?? "in_transit";
+        if (status !== "in_transit") return;
+
+        const key48 = `${order.id}-48h`;
+        if (elapsedHours >= 24 && !sentAutoStagesRef.current.has(key48)) {
+          markStageSent(key48);
+          void triggerAutoDeliveryNotification("48h", order);
+        }
+
+        const key24 = `${order.id}-24h`;
+        if (elapsedHours >= 48 && !sentAutoStagesRef.current.has(key24)) {
+          markStageSent(key24);
+          void triggerAutoDeliveryNotification("24h", order);
+        }
+
+        const keyDelivered = `${order.id}-delivered`;
+        if (elapsedHours >= 72 && !sentAutoStagesRef.current.has(keyDelivered)) {
+          markStageSent(keyDelivered);
+          void updateOrderDeliveryStatus(order, "delivered");
+        }
+      });
+    }
+
+    runAutoCycle();
+    const timer = window.setInterval(runAutoCycle, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.email, userOrders.length]);
 
   async function requestNewsletterSubscription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1108,6 +1608,21 @@ export default function Home() {
           </button>
           <button
             type="button"
+            className={`icon-button notification-header ${unreadNotificationsCount > 0 ? "has-unread" : ""}`}
+            aria-label={`Notifications, ${unreadNotificationsCount} non lue${unreadNotificationsCount === 1 ? "" : "s"}`}
+            title="Notifications de livraison"
+            onClick={() => {
+              setNotificationFeedback(null);
+              setNotificationsOpen(true);
+            }}
+          >
+            <Bell size={20} />
+            {unreadNotificationsCount > 0 && (
+              <span className="header-count notification-badge-count">{unreadNotificationsCount}</span>
+            )}
+          </button>
+          <button
+            type="button"
             className="icon-button cart-header"
             aria-label={`Ouvrir le panier, ${cartCount} article${cartCount === 1 ? "" : "s"}`}
             onClick={() => setCartOpen(true)}
@@ -1144,30 +1659,8 @@ export default function Home() {
           <a className="button button-orange" href="#catalogue" onClick={() => resetCatalogFilters()}>
             Explorer la collection <ArrowRight size={17} />
           </a>
-          <div className="hero-caption"><span>{String(activeHeroIndex + 1).padStart(2, "0")}</span><i /> TROUVEZ VOTRE ÉLAN</div>
         </div>
         <div className="hero-side-note">BOUGEZ À VOTRE FAÇON — DEPUIS 2012</div>
-        {heroSlides.length > 1 && (
-          <div className="hero-carousel-controls" role="group" aria-label="Contrôles du diaporama">
-            <button type="button" aria-label="Photo précédente" onClick={() => changeHeroSlide(-1)}>
-              <ChevronLeft size={18} aria-hidden="true" />
-            </button>
-            <span aria-live="off">
-              {String(activeHeroIndex + 1).padStart(2, "0")} / {String(heroSlides.length).padStart(2, "0")}
-            </span>
-            <button
-              type="button"
-              aria-label={heroPaused ? "Reprendre le diaporama" : "Mettre le diaporama en pause"}
-              aria-pressed={heroPaused}
-              onClick={() => setHeroPaused((paused) => !paused)}
-            >
-              {heroPaused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
-            </button>
-            <button type="button" aria-label="Photo suivante" onClick={() => changeHeroSlide(1)}>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-          </div>
-        )}
         {!heroPaused && (
           <span key={`hero-bar-${activeHeroIndex}`} className="slide-progress-bar" aria-hidden="true" />
         )}
@@ -1212,7 +1705,7 @@ export default function Home() {
                     />
                     <span className="discount-badge">-{discountPct}%</span>
                     <span className={`availability-badge ${product.stock > 0 ? "is-available" : "is-unavailable"}`}>
-                      {product.stock > 0 ? `Disponible · ${product.stock}` : "Indisponible"}
+                      {product.stock > 0 ? "Disponible" : "Indisponible"}
                     </span>
                   </button>
                   <div className="product-info">
@@ -1309,25 +1802,6 @@ export default function Home() {
           );
         })}
         <span className="featured-stamp">VOTRE<br />PROCHAINE<br /><b>AVENTURE</b></span>
-        <div className="featured-carousel-controls" role="group" aria-label="Contrôles du diaporama outdoor">
-          <button type="button" aria-label="Image outdoor précédente" onClick={() => changeOutdoorSlide(-1)}>
-            <ChevronLeft size={16} aria-hidden="true" />
-          </button>
-          <span aria-live="off">
-            {String(activeOutdoorIndex + 1).padStart(2, "0")} / {String(outdoorSlides.length).padStart(2, "0")}
-          </span>
-          <button
-            type="button"
-            aria-label={outdoorPaused ? "Reprendre le diaporama outdoor" : "Mettre le diaporama outdoor en pause"}
-            aria-pressed={outdoorPaused}
-            onClick={() => setOutdoorPaused((paused) => !paused)}
-          >
-            {outdoorPaused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-          </button>
-          <button type="button" aria-label="Image outdoor suivante" onClick={() => changeOutdoorSlide(1)}>
-            <ChevronRight size={16} aria-hidden="true" />
-          </button>
-        </div>
         {!outdoorPaused && (
           <span key={`outdoor-bar-${activeOutdoorIndex}`} className="slide-progress-bar" aria-hidden="true" />
         )}
@@ -1601,11 +2075,16 @@ export default function Home() {
                 {filteredProducts.map((product) => (
                   <article className={`product-card ${product.stock < 1 ? "is-out-of-stock" : ""}`} key={product.id}>
                     <button className="product-image-wrap" type="button" onClick={() => setSelectedProduct(product)} aria-label={`Découvrir ${product.name}`}>
-                      <Image src={product.image} alt={product.name} fill sizes="(max-width: 520px) 47vw, (max-width: 800px) 42vw, 25vw" />
+                      <Image
+                        src={product.image}
+                        alt={product.name}
+                        fill
+                        sizes="(max-width: 520px) 47vw, (max-width: 800px) 42vw, 25vw"
+                      />
                       {product.badge && <span className="product-badge">{product.badge}</span>}
                       {product.previousPrice && <span className="discount-badge">-{Math.round((1 - product.price / product.previousPrice) * 100)}%</span>}
                       <span className={`availability-badge ${product.stock > 0 ? "is-available" : "is-unavailable"}`}>
-                        {product.stock > 0 ? `Disponible · ${product.stock}` : "Indisponible"}
+                        {product.stock > 0 ? "Disponible" : "Indisponible"}
                       </span>
                     </button>
                     <button
@@ -1804,10 +2283,15 @@ export default function Home() {
           <section className="product-detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
             <button type="button" className="detail-close icon-button" aria-label="Fermer la fiche produit" onClick={() => setSelectedProduct(null)}><X size={21} /></button>
             <div className="detail-image">
-              <Image src={selectedProduct.image} alt={selectedProduct.name} fill sizes="(max-width: 520px) 100vw, 50vw" />
+              <Image
+                src={selectedProduct.image}
+                alt={selectedProduct.name}
+                fill
+                sizes="(max-width: 520px) 100vw, 50vw"
+              />
               {selectedProduct.badge && <span className="product-badge">{selectedProduct.badge}</span>}
               <span className={`availability-badge ${selectedProduct.stock > 0 ? "is-available" : "is-unavailable"}`}>
-                {selectedProduct.stock > 0 ? `Disponible · ${selectedProduct.stock} en stock` : "Indisponible"}
+                {selectedProduct.stock > 0 ? "Disponible" : "Indisponible"}
               </span>
             </div>
             <div className="detail-content">
@@ -1821,7 +2305,7 @@ export default function Home() {
               </ul>
               <div className="detail-meta"><span>Public</span><b>{selectedProduct.audience}</b></div>
               <div className="detail-meta"><span>Couleur</span><b>{selectedProduct.color}</b></div>
-              <div className="detail-meta"><span>Disponibilité</span><b>{selectedProduct.stock > 0 ? `En stock · ${selectedProduct.stock} disponibles` : "Indisponible"}</b></div>
+              <div className="detail-meta"><span>Disponibilité</span><b>{selectedProduct.stock > 0 ? "Disponible" : "Indisponible"}</b></div>
               <div className="detail-purchase">
                 <div className="product-price"><b>{formatPrice(selectedProduct.price)}</b>{selectedProduct.previousPrice && <del>{formatPrice(selectedProduct.previousPrice)}</del>}</div>
                 <button type="button" className="button button-navy" disabled={selectedProduct.stock < 1} onClick={() => {
@@ -1880,11 +2364,23 @@ export default function Home() {
                       <>E-mail de confirmation envoyé à <b>{confirmedOrder.emailConfirmation.to}</b></>
                     ) : confirmedOrder.emailConfirmation?.mode === "error" ? (
                       <>Échec d&apos;envoi automatique ({confirmedOrder.emailConfirmation.error})</>
+                    ) : confirmedOrder.emailConfirmation?.mode === "ethereal" ? (
+                      <>E-mail généré pour <b>{confirmedOrder.customerEmail}</b> (boîte de test SMTP prête)</>
                     ) : (
-                      <>Reçu prêt pour <b>{confirmedOrder.customerEmail}</b> (SMTP/Resend non configuré dans <code>.env.local</code>)</>
+                      <>Reçu de confirmation prêt pour <b>{confirmedOrder.customerEmail}</b></>
                     )}
                   </span>
                 </div>
+                {confirmedOrder.emailConfirmation?.previewUrl && (
+                  <a
+                    className="email-mailto-link"
+                    href={confirmedOrder.emailConfirmation.previewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Mail size={14} /> Ouvrir l&apos;e-mail SMTP généré (nouvel onglet)
+                  </a>
+                )}
                 {!confirmedOrder.emailConfirmation?.sent && confirmedOrder.emailConfirmation && (
                   <a
                     className="email-mailto-link"
@@ -2399,20 +2895,105 @@ export default function Home() {
               <div className="account-connected-card">
                 <div className="account-profile-banner">
                   <div className="account-avatar" aria-hidden="true">
-                    {currentUser.name
-                      .split(/\s+/)
-                      .slice(0, 2)
-                      .map((part) => part[0]?.toUpperCase() ?? "")
-                      .join("")}
+                    {currentUser.avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={currentUser.avatar} alt="" />
+                    ) : (
+                      currentUser.name
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((part) => part[0]?.toUpperCase() ?? "")
+                        .join("")
+                    )}
                   </div>
                   <div className="account-profile-info">
                     <b>{currentUser.name}</b>
                     <span>{currentUser.email}</span>
+                    {(currentUser.phone || currentUser.city) && (
+                      <small>{[currentUser.phone, currentUser.city].filter(Boolean).join(" · ")}</small>
+                    )}
                   </div>
-                  <button type="button" className="account-logout-pill" onClick={handleLogout}>
-                    <LogOut size={14} /> Déconnexion
-                  </button>
+                  <div className="account-banner-actions">
+                    <button
+                      type="button"
+                      className="account-edit-pill"
+                      onClick={() => (editingProfile ? setEditingProfile(false) : openEditProfile())}
+                    >
+                      <Pencil size={13} /> {editingProfile ? "Annuler" : "Modifier"}
+                    </button>
+                    <button type="button" className="account-logout-pill" onClick={handleLogout}>
+                      <LogOut size={14} /> Déconnexion
+                    </button>
+                  </div>
                 </div>
+
+                {profileSaveMessage && !editingProfile && (
+                  <p className="profile-save-toast" role="status">{profileSaveMessage}</p>
+                )}
+
+                {editingProfile && (
+                  <form className="edit-profile-card" onSubmit={handleProfileSave}>
+                    <div className="edit-profile-avatar-row">
+                      <div className="account-avatar is-preview">
+                        {profileAvatar ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={profileAvatar} alt="" />
+                        ) : (
+                          (profileName || currentUser.name)
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((part) => part[0]?.toUpperCase() ?? "")
+                            .join("")
+                        )}
+                      </div>
+                      <div className="edit-profile-photo-actions">
+                        <label className="upload-avatar-btn">
+                          <Camera size={14} /> Changer la photo
+                          <input type="file" accept="image/*" onChange={handleProfileAvatarChange} />
+                        </label>
+                        {profileAvatar && (
+                          <button type="button" className="remove-avatar-btn" onClick={() => setProfileAvatar("")}>
+                            Supprimer
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="checkout-row-2">
+                      <label className="checkout-field">
+                        <span>Nom complet *</span>
+                        <input type="text" required value={profileName} onChange={(e) => setProfileName(e.target.value)} />
+                      </label>
+                      <label className="checkout-field">
+                        <span>Adresse e-mail *</span>
+                        <input type="email" required value={profileEmail} onChange={(e) => setProfileEmail(e.target.value)} />
+                      </label>
+                    </div>
+                    <div className="checkout-row-2">
+                      <label className="checkout-field">
+                        <span>Téléphone</span>
+                        <input type="tel" placeholder="+216 / +33..." value={profilePhone} onChange={(e) => setProfilePhone(e.target.value)} />
+                      </label>
+                      <label className="checkout-field">
+                        <span>Ville</span>
+                        <input type="text" placeholder="Tunis, Médenine, Paris..." value={profileCity} onChange={(e) => setProfileCity(e.target.value)} />
+                      </label>
+                    </div>
+                    <div className="checkout-row-2">
+                      <label className="checkout-field">
+                        <span>Adresse</span>
+                        <input type="text" placeholder="Rue, avenue..." value={profileAddress} onChange={(e) => setProfileAddress(e.target.value)} />
+                      </label>
+                      <label className="checkout-field">
+                        <span>Code postal</span>
+                        <input type="text" placeholder="4100 / 75001" value={profilePostalCode} onChange={(e) => setProfilePostalCode(e.target.value)} />
+                      </label>
+                    </div>
+                    {profileSaveMessage && <p className="checkout-error">{profileSaveMessage}</p>}
+                    <button type="submit" className="button button-navy checkout-button">
+                      Enregistrer les modifications <Check size={16} />
+                    </button>
+                  </form>
+                )}
 
                 {loyaltyInfo && (
                   <div className={`loyalty-card tier-${loyaltyInfo.tier.toLowerCase()}`}>
@@ -2437,17 +3018,44 @@ export default function Home() {
                     <div className="loyalty-progress-wrap">
                       <div className="loyalty-progress-label">
                         <span>{loyaltyInfo.benefit}</span>
-                        {loyaltyInfo.nextTier && (
-                          <b>Encore {loyaltyInfo.pointsToNext} pts → {loyaltyInfo.nextTier}</b>
+                        {loyaltyInfo.points < 10000 ? (
+                          <b>Encore {loyaltyInfo.pointsToCheque} pts → Chèque 100 €</b>
+                        ) : (
+                          <b>Chèque 100 € débloqué !</b>
                         )}
                       </div>
                       <div className="loyalty-progress-track">
-                        <span style={{ width: `${loyaltyInfo.progress}%` }} />
+                        <span style={{ width: `${loyaltyInfo.chequeProgress}%` }} />
                       </div>
                     </div>
+                    {loyaltyInfo.points >= 10000 && (
+                      <form className="loyalty-cheque-box" onSubmit={sendLoyaltyCheque}>
+                        <div className="loyalty-cheque-header">
+                          <Gift size={16} />
+                          <b>Chèque Cadeau Gratuit 100,00 € débloqué !</b>
+                        </div>
+                        <p>Envoyez votre chèque cadeau officiel (avec logo et signature ATLAS 360) par e-mail au destinataire de votre choix :</p>
+                        <div className="loyalty-cheque-row">
+                          <input
+                            type="email"
+                            placeholder={currentUser.email}
+                            value={chequeRecipientEmail}
+                            onChange={(e) => setChequeRecipientEmail(e.target.value)}
+                          />
+                          <button type="submit" disabled={chequeSending}>
+                            <Mail size={14} /> {chequeSending ? "Envoi…" : "Envoyer Chèque 100 €"}
+                          </button>
+                        </div>
+                        {chequeFeedback && (
+                          <p className={`cheque-feedback ${chequeFeedback.type === "error" ? "is-error" : "is-success"}`}>
+                            {chequeFeedback.text}
+                          </p>
+                        )}
+                      </form>
+                    )}
                     <div className="loyalty-card-footer">
                       <span>Titulaire : <b>{currentUser.name}</b></span>
-                      <span>1 € = 10 pts</span>
+                      <span>10 000 pts = Chèque 100 €</span>
                     </div>
                   </div>
                 )}
@@ -2498,7 +3106,13 @@ export default function Home() {
                                 })} · {getPaymentMethodLabel(order.paymentMethod)}
                               </small>
                             </div>
-                            <span className="order-history-status">Confirmée</span>
+                            <span className={`order-history-status ${order.deliveryStatus === "cancelled" ? "is-cancelled" : ""}`}>
+                              {order.deliveryStatus === "cancelled"
+                                ? "Annulée"
+                                : order.deliveryStatus === "delivered"
+                                  ? "Bien livrée"
+                                  : "Confirmée"}
+                            </span>
                           </div>
                           {order.items && order.items.length > 0 && (
                             <ul className="order-history-items">
@@ -2512,15 +3126,26 @@ export default function Home() {
                           )}
                           <div className="order-history-bottom">
                             <span>Livraison : {order.city} · Total : <b>{formatPrice(order.total)}</b></span>
-                            {order.items && order.items.length > 0 && (
-                              <button
-                                type="button"
-                                className="order-reorder-btn"
-                                onClick={() => reorderFromHistory(order)}
-                              >
-                                <RotateCcw size={13} /> Recommander
-                              </button>
-                            )}
+                            <div className="order-history-btns">
+                              {order.deliveryStatus !== "cancelled" && order.deliveryStatus !== "delivered" && (
+                                <button
+                                  type="button"
+                                  className="order-cancel-btn"
+                                  onClick={() => cancelOrderFromHistory(order)}
+                                >
+                                  <XCircle size={13} /> Annuler
+                                </button>
+                              )}
+                              {order.items && order.items.length > 0 && (
+                                <button
+                                  type="button"
+                                  className="order-reorder-btn"
+                                  onClick={() => reorderFromHistory(order)}
+                                >
+                                  <RotateCcw size={13} /> Recommander
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </article>
                       ))}
@@ -2620,6 +3245,152 @@ export default function Home() {
                   </button>
                 </form>
               </>
+            )}
+          </section>
+        </div>
+      )}
+      {notificationsOpen && (
+        <div className="detail-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setNotificationsOpen(false);
+        }}>
+          <section className="notifications-modal" role="dialog" aria-modal="true" aria-labelledby="notifications-modal-title">
+            <button type="button" className="detail-close icon-button" aria-label="Fermer les notifications" onClick={() => setNotificationsOpen(false)}>
+              <X size={20} />
+            </button>
+            <div className="account-modal-header">
+              <span className="eyebrow"><span /> SUIVI &amp; RAPPELS EN TEMPS RÉEL</span>
+              <div className="notifications-title-row">
+                <h2 id="notifications-modal-title">Vos notifications</h2>
+                {currentUser && unreadNotificationsCount > 0 && (
+                  <button type="button" className="mark-all-read-btn" onClick={markAllNotificationsRead}>
+                    <CheckCheck size={14} /> Tout marquer lu
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!currentUser ? (
+              <div className="notifications-empty">
+                <Bell size={30} />
+                <h3>Connectez-vous pour voir vos notifications</h3>
+                <p>Recevez vos rappels de livraison (72h, 48h, 24h restantes) par e-mail et alerte téléphone.</p>
+                <button
+                  type="button"
+                  className="button button-navy"
+                  onClick={() => {
+                    setNotificationsOpen(false);
+                    setAccountModalOpen(true);
+                  }}
+                >
+                  <User size={16} /> Se connecter
+                </button>
+              </div>
+            ) : (
+              <div className="notifications-body">
+                <div className="notification-sender-card">
+                  <div className="notification-sender-heading">
+                    <Clock size={15} />
+                    <b>Suivi automatique actif (envoi auto chaque 24h)</b>
+                  </div>
+                  <p className="auto-notif-desc">
+                    Le site envoie automatiquement un e-mail de rappel à <b>{currentUser.email}</b> toutes les 24 heures (<b>72h</b> → <b>48h</b> → <b>24h</b>) ainsi que la notification finale dès que la commande est <b>bien livrée</b> ou <b>non livrée</b>.
+                  </p>
+                  {userOrders.length > 0 && (
+                    <div className="auto-orders-status-list">
+                      {userOrders.slice(0, 3).map((order) => {
+                        const status = order.deliveryStatus ?? "in_transit";
+                        return (
+                          <div className="auto-order-status-row" key={`status-${order.id}`}>
+                            <div>
+                              <b>{order.id}</b>
+                              <small>
+                                {status === "delivered"
+                                  ? "Bien livrée · E-mail envoyé"
+                                  : status === "not_delivered"
+                                    ? "Non livrée · Alerte envoyée"
+                                    : "En cours · Rappel auto 24h"}
+                              </small>
+                            </div>
+                            <div className="auto-order-status-actions">
+                              <button
+                                type="button"
+                                className={`status-action-btn is-delivered ${status === "delivered" ? "is-active" : ""}`}
+                                disabled={notificationSending || status === "delivered"}
+                                onClick={() => void updateOrderDeliveryStatus(order, "delivered")}
+                              >
+                                Bien livrée
+                              </button>
+                              <button
+                                type="button"
+                                className={`status-action-btn is-not-delivered ${status === "not_delivered" ? "is-active" : ""}`}
+                                disabled={notificationSending || status === "not_delivered"}
+                                onClick={() => void updateOrderDeliveryStatus(order, "not_delivered")}
+                              >
+                                Non livrée
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {notificationFeedback && (
+                    <div className={`notif-feedback ${notificationFeedback.type === "error" ? "is-error" : "is-success"}`} role="status">
+                      <p>{notificationFeedback.text}</p>
+                    </div>
+                  )}
+                </div>
+
+                {userNotifications.length === 0 ? (
+                  <div className="notifications-empty">
+                    <Bell size={28} />
+                    <p>Aucune notification pour le moment. Dès votre prochaine commande, les rappels automatiques chaque 24h apparaîtront ici.</p>
+                  </div>
+                ) : (
+                  <div className="notifications-list">
+                    {userNotifications.map((notif) => (
+                      <article
+                        key={notif.id}
+                        className={`notification-item ${notif.read ? "is-read" : "is-unread"} stage-${notif.stage}`}
+                        onClick={() => markNotificationRead(notif)}
+                      >
+                        <div className="notification-item-top">
+                          <span className={`notif-stage-pill stage-${notif.stage}`}>
+                            {notif.stage === "72h"
+                              ? "72H MAX"
+                              : notif.stage === "48h"
+                                ? "48H RESTANTES"
+                                : notif.stage === "24h"
+                                  ? "24H RESTANTES"
+                                  : notif.stage === "delivered"
+                                    ? "BIEN LIVRÉE"
+                                    : notif.stage === "not_delivered"
+                                      ? "NON LIVRÉE"
+                                      : "FIDÉLITÉ"}
+                          </span>
+                          <small>
+                            {new Date(notif.createdAt).toLocaleDateString("fr-FR", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </small>
+                        </div>
+                        <b>{notif.title}</b>
+                        <p>{notif.message}</p>
+                        {notif.phone && (
+                          <div className="notification-item-actions">
+                            <span className="notif-phone-chip">
+                              <Smartphone size={12} /> {notif.phone}
+                            </span>
+                          </div>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           </section>
         </div>
