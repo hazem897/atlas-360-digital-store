@@ -898,20 +898,22 @@ button {
 .catalog-controls {
   min-height: 58px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #e2e8de;
+  border-radius: 10px;
+  background: #f8faf6;
 }
 
 .filter-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-right: 7px;
+  margin-right: 4px;
   color: var(--navy);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -921,15 +923,23 @@ button {
 }
 
 .select-control {
-  min-width: 142px;
-  height: 34px;
+  min-width: 158px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 7px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #d5ddd1;
+  border-radius: 7px;
+  background: white;
   color: var(--navy);
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.select-control:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(85, 117, 73, .12);
 }
 
 .select-control select,
@@ -939,13 +949,23 @@ button {
   outline: 0;
   background: transparent;
   color: inherit;
-  font-size: 9px;
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
   appearance: none;
 }
 
 .select-control select {
   flex: 1;
+  padding-right: 4px;
+}
+
+.select-control select option,
+.sort-control select option {
+  padding: 8px 10px;
+  background: white;
+  color: var(--navy);
+  font-size: 12px;
 }
 
 .select-control svg {
@@ -957,16 +977,22 @@ button {
 .stock-filter {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #d5ddd1;
+  border-radius: 7px;
+  background: white;
   color: var(--navy);
-  font-size: 9px;
+  font-size: 11px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .stock-filter input {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   margin: 0;
   accent-color: var(--teal);
   cursor: pointer;
@@ -975,11 +1001,51 @@ button {
 .sort-control {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  height: 38px;
   margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid #d5ddd1;
+  border-radius: 7px;
+  background: white;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
   white-space: nowrap;
+}
+
+.active-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+}
+.active-filter-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid #cdd8c7;
+  border-radius: 999px;
+  background: #eef4eb;
+  color: var(--navy);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+.active-filter-chips button:hover {
+  background: #e1ebdc;
+  border-color: var(--teal);
+}
+.active-filter-chips button.clear-all-chips {
+  border-color: #f1c0bc;
+  background: #fef2f2;
+  color: #b42318;
+}
+.active-filter-chips button.clear-all-chips:hover {
+  background: #b42318;
+  color: white;
 }
 
 .sort-control select {
@@ -6408,25 +6474,30 @@ button {
 .account-avatar {
   overflow: hidden;
 }
+
 .account-avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
+
 .account-avatar.is-preview {
   width: 52px;
   height: 52px;
 }
+
 .account-profile-info small {
   font-size: 10px;
   color: rgba(255, 255, 255, .68);
 }
+
 .account-banner-actions {
   display: flex;
   flex-direction: column;
   gap: 6px;
   align-items: flex-end;
 }
+
 .account-edit-pill {
   display: inline-flex;
   align-items: center;
@@ -6440,9 +6511,11 @@ button {
   font-weight: 700;
   cursor: pointer;
 }
+
 .account-edit-pill:hover {
   background: rgba(235, 179, 65, .3);
 }
+
 .profile-save-toast {
   margin: 0;
   padding: 8px 12px;
@@ -6453,6 +6526,7 @@ button {
   font-size: 11px;
   font-weight: 600;
 }
+
 .edit-profile-card {
   display: flex;
   flex-direction: column;
@@ -6462,17 +6536,20 @@ button {
   border-radius: 8px;
   background: #f8faf6;
 }
+
 .edit-profile-avatar-row {
   display: flex;
   align-items: center;
   gap: 12px;
 }
+
 .edit-profile-photo-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
+
 .upload-avatar-btn {
   display: inline-flex;
   align-items: center;
@@ -6486,9 +6563,11 @@ button {
   font-weight: 700;
   cursor: pointer;
 }
+
 .upload-avatar-btn input {
   display: none;
 }
+
 .remove-avatar-btn {
   padding: 6px 10px;
   border: 1px solid #e7c2be;
@@ -6510,6 +6589,7 @@ button {
   background: rgba(255, 255, 255, .12);
   border: 1px dashed rgba(255, 211, 122, .65);
 }
+
 .loyalty-cheque-header {
   display: flex;
   align-items: center;
@@ -6517,16 +6597,19 @@ button {
   color: #ffd37a;
   font-size: 12px;
 }
-.loyalty-cheque-box > p {
+
+.loyalty-cheque-box>p {
   margin: 0;
   font-size: 10px;
   line-height: 1.5;
   color: rgba(255, 255, 255, .86);
 }
+
 .loyalty-cheque-row {
   display: flex;
   gap: 7px;
 }
+
 .loyalty-cheque-row input {
   flex: 1;
   min-width: 0;
@@ -6538,6 +6621,7 @@ button {
   color: var(--navy);
   font-size: 11px;
 }
+
 .loyalty-cheque-row button {
   display: inline-flex;
   align-items: center;
@@ -6553,17 +6637,21 @@ button {
   cursor: pointer;
   white-space: nowrap;
 }
+
 .loyalty-cheque-row button:hover:not(:disabled) {
   background: #ffd37a;
 }
+
 .cheque-feedback {
   margin: 0;
   font-size: 10px;
   font-weight: 700;
 }
+
 .cheque-feedback.is-success {
   color: #8ce99a;
 }
+
 .cheque-feedback.is-error {
   color: #ffa8a8;
 }
@@ -6573,11 +6661,13 @@ button {
   background: #fef2f2;
   color: #b42318;
 }
+
 .order-history-btns {
   display: flex;
   align-items: center;
   gap: 6px;
 }
+
 .order-cancel-btn {
   display: inline-flex;
   align-items: center;
@@ -6592,11 +6682,19 @@ button {
   cursor: pointer;
   transition: background .2s, color .2s;
 }
+
 .order-cancel-btn:hover {
   background: #b42318;
   border-color: #b42318;
   color: white;
 }
+
+.catalog-load-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+}
+
 @media (max-width: 520px) {
 
   .notification-sender-grid,

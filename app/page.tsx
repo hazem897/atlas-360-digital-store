@@ -270,6 +270,7 @@ export default function Home() {
   const [promotionsOnly, setPromotionsOnly] = useState(false);
   const [nouveautesOnly, setNouveautesOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState("featured");
+  const [visibleCount, setVisibleCount] = useState(24);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [favorites, setFavorites] = useState<string[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -414,13 +415,36 @@ export default function Home() {
   const heroSlides = heroActionSlides;
   const outdoorSlides = outdoorAdventureSlides;
   const brands = useMemo(
-    () => [...new Set(products.map((product) => product.brand))].sort(),
+    () => [...new Set(products.map((product) => product.brand))].sort((a, b) => a.localeCompare(b, "fr")),
     [products],
   );
-  const categories = useMemo(
-    () => [...new Set(products.map((product) => product.category))].sort(),
-    [products],
-  );
+  const availableBrands = useMemo(() => {
+    const scope = familyFilter === "Tous" ? products : products.filter((p) => p.familyId === familyFilter);
+    return [...new Set(scope.map((product) => product.brand))].sort((a, b) => a.localeCompare(b, "fr"));
+  }, [familyFilter, products]);
+  const availableCategories = useMemo(() => {
+    const scope = products.filter(
+      (p) =>
+        (familyFilter === "Tous" || p.familyId === familyFilter) &&
+        (brandFilter === "Toutes les marques" || p.brand === brandFilter),
+    );
+    return [...new Set(scope.map((product) => product.category))].sort((a, b) => a.localeCompare(b, "fr"));
+  }, [brandFilter, familyFilter, products]);
+
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [
+    audienceFilter,
+    brandFilter,
+    categoryFilter,
+    familyFilter,
+    nouveautesOnly,
+    priceFilter,
+    promotionsOnly,
+    search,
+    showFavorites,
+    stockOnly,
+  ]);
   const filteredProducts = useMemo(() => {
     const query = normalizeSearchText(search.trim());
     const results = products.filter((product) => {
@@ -2006,7 +2030,22 @@ export default function Home() {
           <div className="filter-label"><SlidersHorizontal size={17} /><span>Filtrer par</span></div>
           <label className="select-control">
             <span className="visually-hidden">Discipline</span>
-            <select value={familyFilter} onChange={(event) => setFamilyFilter(event.target.value)}>
+            <select
+              value={familyFilter}
+              onChange={(event) => {
+                const nextFamily = event.target.value;
+                setFamilyFilter(nextFamily);
+                if (nextFamily !== "Tous") {
+                  const scope = products.filter((p) => p.familyId === nextFamily);
+                  if (brandFilter !== "Toutes les marques" && !scope.some((p) => p.brand === brandFilter)) {
+                    setBrandFilter("Toutes les marques");
+                  }
+                  if (categoryFilter !== "Toutes les catégories" && !scope.some((p) => p.category === categoryFilter)) {
+                    setCategoryFilter("Toutes les catégories");
+                  }
+                }
+              }}
+            >
               <option value="Tous">Toutes les disciplines</option>
               {families.map((family) => <option key={family.id} value={family.id}>{family.shortName}</option>)}
             </select>
@@ -2023,7 +2062,7 @@ export default function Home() {
             <span className="visually-hidden">Marque</span>
             <select value={brandFilter} onChange={(event) => setBrandFilter(event.target.value)}>
               <option>Toutes les marques</option>
-              {brands.map((brand) => <option key={brand}>{brand}</option>)}
+              {availableBrands.map((brand) => <option key={brand}>{brand}</option>)}
             </select>
             <ChevronDown size={15} aria-hidden="true" />
           </label>
@@ -2031,7 +2070,7 @@ export default function Home() {
             <span className="visually-hidden">Catégorie</span>
             <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
               <option>Toutes les catégories</option>
-              {categories.map((category) => <option key={category}>{category}</option>)}
+              {availableCategories.map((category) => <option key={category}>{category}</option>)}
             </select>
             <ChevronDown size={15} aria-hidden="true" />
           </label>
@@ -2061,6 +2100,67 @@ export default function Home() {
           </label>
         </div>
 
+        {(familyFilter !== "Tous" ||
+          audienceFilter !== "Tous les publics" ||
+          brandFilter !== "Toutes les marques" ||
+          categoryFilter !== "Toutes les catégories" ||
+          priceFilter !== "Tous les prix" ||
+          stockOnly ||
+          nouveautesOnly ||
+          promotionsOnly ||
+          Boolean(search.trim())) && (
+          <div className="active-filter-chips" aria-label="Filtres actifs">
+            {familyFilter !== "Tous" && (
+              <button type="button" onClick={() => setFamilyFilter("Tous")}>
+                Discipline : {families.find((f) => f.id === familyFilter)?.shortName ?? familyFilter} <X size={12} />
+              </button>
+            )}
+            {audienceFilter !== "Tous les publics" && (
+              <button type="button" onClick={() => setAudienceFilter("Tous les publics")}>
+                Public : {audienceFilter} <X size={12} />
+              </button>
+            )}
+            {brandFilter !== "Toutes les marques" && (
+              <button type="button" onClick={() => setBrandFilter("Toutes les marques")}>
+                Marque : {brandFilter} <X size={12} />
+              </button>
+            )}
+            {categoryFilter !== "Toutes les catégories" && (
+              <button type="button" onClick={() => setCategoryFilter("Toutes les catégories")}>
+                Catégorie : {categoryFilter} <X size={12} />
+              </button>
+            )}
+            {priceFilter !== "Tous les prix" && (
+              <button type="button" onClick={() => setPriceFilter("Tous les prix")}>
+                Prix : {priceFilter} <X size={12} />
+              </button>
+            )}
+            {nouveautesOnly && (
+              <button type="button" onClick={() => setNouveautesOnly(false)}>
+                Nouveautés <X size={12} />
+              </button>
+            )}
+            {promotionsOnly && (
+              <button type="button" onClick={() => setPromotionsOnly(false)}>
+                Promotions <X size={12} />
+              </button>
+            )}
+            {stockOnly && (
+              <button type="button" onClick={() => setStockOnly(false)}>
+                En stock uniquement <X size={12} />
+              </button>
+            )}
+            {search.trim() && (
+              <button type="button" onClick={() => setSearch("")}>
+                Recherche : &laquo; {search.trim()} &raquo; <X size={12} />
+              </button>
+            )}
+            <button type="button" className="clear-all-chips" onClick={() => resetCatalogFilters()}>
+              Tout effacer
+            </button>
+          </div>
+        )}
+
         {loadError && <p className="load-error" role="alert">{loadError}</p>}
         {!catalog && !loadError && <p className="catalog-status">Chargement de la sélection…</p>}
         {catalog && (
@@ -2071,57 +2171,70 @@ export default function Home() {
               {showFavorites && <button className="clear-favorites" type="button" onClick={() => setShowFavorites(false)}>Tout le catalogue</button>}
             </p>
             {filteredProducts.length > 0 ? (
-              <div className="product-grid">
-                {filteredProducts.map((product) => (
-                  <article className={`product-card ${product.stock < 1 ? "is-out-of-stock" : ""}`} key={product.id}>
-                    <button className="product-image-wrap" type="button" onClick={() => setSelectedProduct(product)} aria-label={`Découvrir ${product.name}`}>
-                      <Image
-                        src={product.image}
-                        alt={product.name}
-                        fill
-                        sizes="(max-width: 520px) 47vw, (max-width: 800px) 42vw, 25vw"
-                      />
-                      {product.badge && <span className="product-badge">{product.badge}</span>}
-                      {product.previousPrice && <span className="discount-badge">-{Math.round((1 - product.price / product.previousPrice) * 100)}%</span>}
-                      <span className={`availability-badge ${product.stock > 0 ? "is-available" : "is-unavailable"}`}>
-                        {product.stock > 0 ? "Disponible" : "Indisponible"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`favorite-button ${favorites.includes(product.id) ? "is-favorite" : ""}`}
-                      aria-label={favorites.includes(product.id) ? `Retirer ${product.name} des favoris` : `Ajouter ${product.name} aux favoris`}
-                      aria-pressed={favorites.includes(product.id)}
-                      onClick={() => toggleFavorite(product.id)}
-                    >
-                      <Heart size={18} fill={favorites.includes(product.id) ? "currentColor" : "none"} />
-                    </button>
-                    <div className="product-info">
-                      <div className="product-brand">{product.brand}<span>{product.category}</span></div>
-                      <h3>{product.name}</h3>
-                      <p className="product-color">{product.color}</p>
-                      <div className="product-bottom">
-                        <div className="product-price">
-                          <b>{formatPrice(product.price)}</b>
-                          {product.previousPrice && <del>{formatPrice(product.previousPrice)}</del>}
-                        </div>
-                        <div className="product-rating"><Star size={13} fill="currentColor" /> {product.rating} <span>({product.reviews})</span></div>
-                      </div>
-                      <button className="product-detail-link" type="button" onClick={() => setSelectedProduct(product)}>
-                        Voir la fiche produit <ArrowUpRight size={13} />
+              <>
+                <div className="product-grid">
+                  {filteredProducts.slice(0, visibleCount).map((product) => (
+                    <article className={`product-card ${product.stock < 1 ? "is-out-of-stock" : ""}`} key={product.id}>
+                      <button className="product-image-wrap" type="button" onClick={() => setSelectedProduct(product)} aria-label={`Découvrir ${product.name}`}>
+                        <Image
+                          src={product.image}
+                          alt={product.name}
+                          fill
+                          sizes="(max-width: 520px) 47vw, (max-width: 800px) 42vw, 25vw"
+                        />
+                        {product.badge && <span className="product-badge">{product.badge}</span>}
+                        {product.previousPrice && <span className="discount-badge">-{Math.round((1 - product.price / product.previousPrice) * 100)}%</span>}
+                        <span className={`availability-badge ${product.stock > 0 ? "is-available" : "is-unavailable"}`}>
+                          {product.stock > 0 ? "Disponible" : "Indisponible"}
+                        </span>
                       </button>
                       <button
                         type="button"
-                        className="add-button"
-                        onClick={() => addToCart(product.id)}
-                        disabled={product.stock < 1 || (cart[product.id] ?? 0) >= product.stock}
+                        className={`favorite-button ${favorites.includes(product.id) ? "is-favorite" : ""}`}
+                        aria-label={favorites.includes(product.id) ? `Retirer ${product.name} des favoris` : `Ajouter ${product.name} aux favoris`}
+                        aria-pressed={favorites.includes(product.id)}
+                        onClick={() => toggleFavorite(product.id)}
                       >
-                        <Plus size={16} /> {product.stock < 1 ? "Indisponible" : (cart[product.id] ?? 0) >= product.stock ? "Stock maximum atteint" : "Ajouter au panier"}
+                        <Heart size={18} fill={favorites.includes(product.id) ? "currentColor" : "none"} />
                       </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
+                      <div className="product-info">
+                        <div className="product-brand">{product.brand}<span>{product.category}</span></div>
+                        <h3>{product.name}</h3>
+                        <p className="product-color">{product.color}</p>
+                        <div className="product-bottom">
+                          <div className="product-price">
+                            <b>{formatPrice(product.price)}</b>
+                            {product.previousPrice && <del>{formatPrice(product.previousPrice)}</del>}
+                          </div>
+                          <div className="product-rating"><Star size={13} fill="currentColor" /> {product.rating} <span>({product.reviews})</span></div>
+                        </div>
+                        <button className="product-detail-link" type="button" onClick={() => setSelectedProduct(product)}>
+                          Voir la fiche produit <ArrowUpRight size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="add-button"
+                          onClick={() => addToCart(product.id)}
+                          disabled={product.stock < 1 || (cart[product.id] ?? 0) >= product.stock}
+                        >
+                          <Plus size={16} /> {product.stock < 1 ? "Indisponible" : (cart[product.id] ?? 0) >= product.stock ? "Stock maximum atteint" : "Ajouter au panier"}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                {filteredProducts.length > visibleCount && (
+                  <div className="catalog-load-more">
+                    <button
+                      type="button"
+                      className="button button-navy"
+                      onClick={() => setVisibleCount((count) => count + 24)}
+                    >
+                      Voir plus de produits ({filteredProducts.length - visibleCount} restants) <ArrowDown size={16} />
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="empty-results">
                 <Search size={25} />
